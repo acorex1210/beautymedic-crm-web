@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '0 10 * * *' # 05:00 en Lima
   workflow_dispatch:
+    inputs:
+      repetir_hoy:
+        description: Repetir la sincronización aunque ya se ejecutó hoy
+        type: boolean
+        default: false
 
 permissions: {}
 concurrency:
@@ -18,16 +23,19 @@ jobs:
       - name: Sincronizar Derma Essenza y Renova Clinique
         env:
           CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+          REPETIR_HOY: ${{ inputs.repetir_hoy }}
         run: |
           set -euo pipefail
           if [[ -z "${CRON_TOKEN:-}" ]]; then
             echo '::error::Falta la credencial de sincronización del CRM.'
             exit 1
           fi
+          url=https://derma-essenza-crm.up.railway.app/api/cron/diario
+          if [[ "$REPETIR_HOY" == true ]]; then url="$url?forzar=1"; fi
           for intento in 1 2 3; do
             if curl --fail --silent --show-error --connect-timeout 15 --max-time 240 \
               --request POST --header "X-Cron-Token: $CRON_TOKEN" \
-              --output respuesta.json https://derma-essenza-crm.up.railway.app/api/cron/diario; then
+              --output respuesta.json "$url"; then
               jq '{ok, negocios: (.negocios // {} | map_values({ok, sincronizado: .sync.ok, ya_ejecutado: (.omitido != null)}))}' respuesta.json
               jq -e '.ok == true and ([.negocios["derma-essenza"], .negocios["renova-clinique"]] | all(.ok == true and (.sync.ok == true or .omitido != null)))' respuesta.json >/dev/null
               exit 0
