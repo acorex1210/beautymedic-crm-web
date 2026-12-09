@@ -1,0 +1,38 @@
+name: Sincronización diaria del CRM
+
+on:
+  schedule:
+    - cron: '0 10 * * *' # 05:00 en Lima
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: crm-sincronizacion-produccion
+  cancel-in-progress: false
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Sincronizar Derma Essenza y Renova Clinique
+        env:
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CRON_TOKEN:-}" ]]; then
+            echo '::error::Falta la credencial de sincronización del CRM.'
+            exit 1
+          fi
+          for intento in 1 2 3; do
+            if curl --fail --silent --show-error --connect-timeout 15 --max-time 240 \
+              --request POST --header "X-Cron-Token: $CRON_TOKEN" \
+              --output respuesta.json https://derma-essenza-crm.up.railway.app/api/cron/diario; then
+              jq '{ok, negocios: (.negocios // {} | map_values({ok, sincronizado: .sync.ok, ya_ejecutado: (.omitido != null)}))}' respuesta.json
+              jq -e '.ok == true and ([.negocios["derma-essenza"], .negocios["renova-clinique"]] | all(.ok == true and (.sync.ok == true or .omitido != null)))' respuesta.json >/dev/null
+              exit 0
+            fi
+            if [[ "$intento" -lt 3 ]]; then sleep 30; fi
+          done
+          echo '::error::No se pudo completar la llamada al CRM.'
+          exit 1
