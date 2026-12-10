@@ -1,0 +1,35 @@
+name: Derma Essenza · Resumen de agendados
+
+on:
+  schedule:
+    - cron: '30 0 * * *' # 19:30 del día anterior en Lima.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: notificaciones-agendados-derma
+  cancel-in-progress: false
+
+jobs:
+  resumen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Solicitar el resumen al CRM
+        env:
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CRON_TOKEN"
+          prueba=0
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then prueba=1; fi
+          curl --silent --show-error --fail-with-body \
+            --connect-timeout 15 --max-time 55 --retry 3 --retry-delay 8 \
+            --request POST \
+            --header "X-Push-Cron-Token: $CRON_TOKEN" \
+            --header "X-Push-Cron-Probe: $prueba" \
+            'https://derma-essenza-crm.up.railway.app/api/cron/notificaciones-agendados' \
+            --output respuesta.json
+          jq -e '.ok == true' respuesta.json >/dev/null
+          jq '{ok, enviadas, fallidas, horario_lima, prueba_sin_envio, omitido}' respuesta.json
