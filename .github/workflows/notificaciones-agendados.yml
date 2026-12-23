@@ -2,7 +2,7 @@ name: Derma Essenza · Resumen de agendados
 
 on:
   schedule:
-    - cron: '30 0 * * *' # 19:30 del día anterior en Lima.
+    - cron: '30 12 * * 1-6' # 07:30 Lima, lunes a sábado.
   workflow_dispatch:
 
 permissions: {}
