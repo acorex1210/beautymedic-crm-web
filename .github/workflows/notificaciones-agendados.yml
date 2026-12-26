@@ -2,7 +2,9 @@ name: Derma Essenza · Resumen de agendados
 
 on:
   schedule:
-    - cron: '0 12 * * 1-6' # 07:00 Lima, lunes a sábado.
+    # Solo despertar Railway. El CRM guarda el turno y decide la entrega en hora de Lima.
+    - cron: '48,54,57 11 * * 1-6'
+    - cron: '4,17,43 12 * * 1-6'
     - cron: '0 13 * * 2' # Martes 08:00 Lima, reporte semanal.
     - cron: '15 13 1,16 * *' # 08:15 Lima, mensual el 1 y quincenal el 16.
   workflow_dispatch:
@@ -14,7 +16,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  despertar:
+    if: github.event.schedule == '48,54,57 11 * * 1-6' || github.event.schedule == '4,17,43 12 * * 1-6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verificar disponibilidad del CRM sin solicitar avisos
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 12 --max-time 40 \
+            --retry 3 --retry-delay 6 --retry-all-errors \
+            https://derma-essenza-crm.up.railway.app/salud | jq -e '.ok == true'
+
   resumen:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 13 * * 2' || github.event.schedule == '15 13 1,16 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
