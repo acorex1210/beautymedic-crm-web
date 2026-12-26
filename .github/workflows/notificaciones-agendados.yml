@@ -3,7 +3,7 @@ name: Derma Essenza · Resumen de agendados
 on:
   schedule:
     # Solo despertar Railway. El CRM guarda el turno y decide la entrega en hora de Lima.
-    - cron: '48,54,57 11 * * 1-6'
+    - cron: '0,20,40,48,54,57 11 * * 1-6'
     - cron: '4,17,43 12 * * 1-6'
     - cron: '0 13 * * 2' # Martes 08:00 Lima, reporte semanal.
     - cron: '15 13 1,16 * *' # 08:15 Lima, mensual el 1 y quincenal el 16.
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   despertar:
-    if: github.event.schedule == '48,54,57 11 * * 1-6' || github.event.schedule == '4,17,43 12 * * 1-6'
+    if: github.event.schedule == '0,20,40,48,54,57 11 * * 1-6' || github.event.schedule == '4,17,43 12 * * 1-6'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
