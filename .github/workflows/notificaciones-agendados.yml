@@ -5,8 +5,12 @@ on:
     # Solo despertar Railway. El CRM guarda el turno y decide la entrega en hora de Lima.
     - cron: '0,20,40,48,54,57 11 * * 1-6'
     - cron: '4,17,43 12 * * 1-6'
-    - cron: '0 13 * * 2' # Martes 08:00 Lima, reporte semanal.
-    - cron: '15 13 1,16 * *' # 08:15 Lima, mensual el 1 y quincenal el 16.
+    # Semanal, martes 08:00 Lima.
+    - cron: '0,20,40,48,54,57 12 * * 2'
+    - cron: '4,17,43 13 * * 2'
+    # Mensual el 1 y quincenal el 16 a las 08:15 Lima.
+    - cron: '15,35,55 12 1,16 * *'
+    - cron: '3,9,12,19,32,58 13 1,16 * *'
   workflow_dispatch:
 
 permissions: {}
@@ -17,7 +21,6 @@ concurrency:
 
 jobs:
   despertar:
-    if: github.event.schedule == '0,20,40,48,54,57 11 * * 1-6' || github.event.schedule == '4,17,43 12 * * 1-6'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -27,28 +30,3 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 12 --max-time 40 \
             --retry 3 --retry-delay 6 --retry-all-errors \
             https://derma-essenza-crm.up.railway.app/salud | jq -e '.ok == true'
-
-  resumen:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 13 * * 2' || github.event.schedule == '15 13 1,16 * *'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Solicitar el resumen al CRM
-        env:
-          TURNO: ${{ github.event.schedule }}
-          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$CRON_TOKEN"
-          prueba=0
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then prueba=1; fi
-          curl --silent --show-error --fail-with-body \
-            --connect-timeout 15 --max-time 55 --retry 3 --retry-delay 8 \
-            --request POST \
-            --header "X-Reporte-Turno: $TURNO" \
-            --header "X-Push-Cron-Token: $CRON_TOKEN" \
-            --header "X-Push-Cron-Probe: $prueba" \
-            'https://derma-essenza-crm.up.railway.app/api/cron/notificaciones-agendados' \
-            --output respuesta.json
-          jq -e '.ok == true' respuesta.json >/dev/null
-          jq '{ok, periodo, enviadas, fallidas, horario_lima, prueba_sin_envio, omitido}' respuesta.json
